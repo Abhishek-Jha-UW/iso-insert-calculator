@@ -12,6 +12,7 @@ from openai import OpenAIError
 from decoder import MODES, decode
 from geometry import estimate
 from interpretation import available, interpret
+from shape_icons import shape_thumbnail
 
 SAMPLE = Path(__file__).parent / "samples" / "sample_inserts.csv"
 
@@ -68,6 +69,76 @@ def safe_csv(frame):
         else value
     )
     return export.to_csv(index=False).encode("utf-8-sig")
+
+
+def render_results(frame, results):
+    display = frame.reindex(columns=[
+        "part_number", "normalized_designation", "status", "shape", "clearance_deg",
+        "tolerance_class", "ic_mm", "thickness_mm", "radius_mm", "gross_volume_mm3",
+        "estimated_volume_mm3", "estimated_weight_g",
+    ])
+    display["status"] = [row.get("geometry_issue", row["status"]) for row in results]
+    display.insert(display.columns.get_loc("shape"), "shape_icon", [
+        shape_thumbnail(row.get("shape_code"), row.get("nose_angle_deg")) for row in results
+    ])
+    display["shape"] = [
+        f'{row["nose_angle_deg"]}° {row["shape"]}' if row.get("shape") in {"Rhombic", "Parallelogram"}
+        else row.get("shape")
+        for row in results
+    ]
+    st.subheader("Results")
+    st.caption("Volume and weight estimates use simplified geometry. Manufacturer-specific features may affect the estimate.")
+    st.dataframe(
+        display, hide_index=True,
+        column_config={
+            "part_number": "Part number",
+            "normalized_designation": "Designation",
+            "status": "Status",
+            "shape_icon": st.column_config.ImageColumn(
+                "Outline", width="small", help="Schematic plan view of the coded shape."
+            ),
+            "shape": "Shape",
+            "clearance_deg": st.column_config.NumberColumn("Clearance", format="%d°"),
+            "tolerance_class": "Tolerance class",
+            "ic_mm": st.column_config.NumberColumn("Inscribed circle (mm)", format="%.3f"),
+            "thickness_mm": st.column_config.NumberColumn("Thickness (mm)", format="%.3f"),
+            "radius_mm": st.column_config.NumberColumn("Nose radius (mm)", format="%.3f"),
+            "gross_volume_mm3": st.column_config.NumberColumn("Gross volume (mm³)", format="%.2f"),
+            "estimated_volume_mm3": st.column_config.NumberColumn("Estimated volume (mm³)", format="%.2f"),
+            "estimated_weight_g": st.column_config.NumberColumn("Estimated weight (g)", format="%.3f"),
+        },
+    )
+    st.download_button("Download full results", safe_csv(frame), "insert_results.csv", mime="text/csv")
+
+
+def render_details(results):
+    with st.expander("Details and exceptions"):
+        exception_count = sum(row["status"] != "Estimated" for row in results)
+        if exception_count:
+            st.caption(f"{exception_count} of {len(results)} rows have partial results or need review.")
+        options = sorted(range(len(results)), key=lambda index: results[index]["status"] == "Estimated")
+        selected = st.selectbox(
+            "Insert details", options,
+            format_func=lambda index: f'{results[index]["part_number"]} · row {results[index]["file_row"]}',
+        )
+        row = results[selected]
+        if row.get("tolerance_class"):
+            st.markdown(f'**Tolerance class {row["tolerance_class"]}** · {row["standard_mode"]}')
+            tolerance_fields = (
+                ("Inscribed circle (d)", "tol_d_mm"),
+                ("Cutting-edge position (m)", "tol_m_mm"),
+                ("Thickness (s)", "tol_s_mm"),
+            )
+            for column, (label, key) in zip(st.columns(3), tolerance_fields):
+                value = row.get(key)
+                column.write(f"**{label}**")
+                column.write(f"±{value:.3f} mm" if value is not None else "Unavailable")
+        if row.get("error"):
+            st.error(row["error"])
+        if row.get("geometry_notes"):
+            st.write(row["geometry_notes"])
+        if row.get("warnings"):
+            st.write(row["warnings"])
 
 
 def render_assistant(results):
@@ -127,27 +198,8 @@ def main():
         st.info("Showing the sample file. Upload a CSV or Excel file to analyze your inserts.")
 
     results = calculate(source, mode, density)
-    frame = pd.DataFrame(results)
-    columns = [
-        "part_number", "normalized_designation", "status", "standard_mode", "shape",
-        "ic_mm", "thickness_mm",
-        "radius_mm", "gross_volume_mm3", "estimated_volume_mm3", "estimated_weight_g",
-        "geometry_notes", "warnings", "error",
-    ]
-    st.subheader("Results")
-    st.caption("Volume uses idealized nominal geometry. See each row’s geometry notes for excluded features.")
-    st.dataframe(
-        frame.reindex(columns=columns), hide_index=True,
-        column_config={
-            "ic_mm": st.column_config.NumberColumn("Inscribed circle (mm)", format="%.3f"),
-            "thickness_mm": st.column_config.NumberColumn("Thickness (mm)", format="%.3f"),
-            "radius_mm": st.column_config.NumberColumn("Nose radius (mm)", format="%.3f"),
-            "gross_volume_mm3": st.column_config.NumberColumn("Gross volume (mm³)", format="%.2f"),
-            "estimated_volume_mm3": st.column_config.NumberColumn("Estimated volume (mm³)", format="%.2f"),
-            "estimated_weight_g": st.column_config.NumberColumn("Estimated weight (g)", format="%.3f"),
-        },
-    )
-    st.download_button("Download full results", safe_csv(frame), "insert_results.csv", mime="text/csv")
+    render_results(pd.DataFrame(results), results)
+    render_details(results)
     render_assistant(results)
 
 

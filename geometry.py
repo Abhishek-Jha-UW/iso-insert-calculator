@@ -23,13 +23,23 @@ def estimate(decoded, density, hole_diameter=None):
     factor = area_factor(decoded["shape_code"], decoded["nose_angle_deg"])
     ic, height = decoded["ic_mm"], decoded["thickness_mm"]
     clearance = decoded["clearance_deg"]
-    if factor is None or ic is None or height is None or clearance is None:
-        result["geometry_notes"] = "Volume unavailable for this shape, size, thickness, or clearance."
+    issues = [
+        label for missing, label in (
+            (ic is None, "Missing size lookup"),
+            (height is None, "Missing thickness lookup"),
+            (clearance is None, "Unknown clearance angle"),
+            (factor is None, "Unsupported shape geometry"),
+        ) if missing
+    ]
+    if issues:
+        result["geometry_issue"] = issues[0]
+        result["geometry_notes"] = "Volume unavailable. " + ". ".join(issues) + "."
         return result
 
     top = ic / 2
     bottom = top - height * tan(radians(clearance))
     if bottom <= 0:
+        result["geometry_issue"] = "Invalid clearance taper"
         result["geometry_notes"] = "The idealized clearance taper leaves no valid bottom face."
         return result
 
