@@ -10,6 +10,10 @@ The decoder accepts compact or spaced designations and retains trailing labels s
 
 The app preserves input order, flags individual rows that need review, and exports detailed fields and assumptions as CSV. Weight is reported in grams using estimated volume in mm³ multiplied by density in g/cm³ and divided by 1,000.
 
+Select a material grade to use its batch density from `rules/grade_densities.csv`, transcribed from the supplied Toolmaker Solutions grade chart. Use **Custom density** for an unlisted material. A grade with no published density in the chart accepts a manual value or leaves weight blank. The CSV records the grade and density used.
+
+Open **Tolerance reference** for limits by class, including the shape and size lookup for class M. Use **Show per-insert tolerances** to compare the resolved limits in the results table. **Exceptions** lists rows with incomplete geometry or input errors.
+
 ## Geometry assumptions
 
 Gross volume uses an ideal circular, rhombic, or regular polygon body. It uses the nominal inscribed circle at the cutting face and tapers the profile by the coded clearance angle over the nominal thickness. The model excludes corner rounding, countersinks, chipbreakers, coatings, and other manufacturer-specific detail. A supplied through-hole diameter deducts a centered cylinder. When its diameter is unknown, a coded fixing hole is excluded from deductions and the estimate equals gross volume. The results are approximate and can differ from measured part weights.

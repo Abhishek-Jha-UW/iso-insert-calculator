@@ -1,5 +1,6 @@
 """Streamlit entry point for the ISO insert calculator."""
 
+from csv import DictReader
 from io import BytesIO
 from math import isfinite
 from pathlib import Path
@@ -9,12 +10,40 @@ import pandas as pd
 import streamlit as st
 from openai import OpenAIError
 
-from decoder import MODES, decode
+from decoder import MODES, RULES, decode
 from geometry import estimate
 from interpretation import available, interpret
 from shape_icons import shape_thumbnail
 
 SAMPLE = Path(__file__).parent / "samples" / "sample_inserts.csv"
+GRADE_TABLE = Path(__file__).parent / "rules" / "grade_densities.csv"
+TOLERANCE_COLUMNS = {
+    "tol_d_mm": "Inscribed circle d (mm)",
+    "tol_m_mm": "Cutting-edge position m (mm)",
+    "tol_s_mm": "Thickness s (mm)",
+}
+
+
+def material_input():
+    with GRADE_TABLE.open(encoding="utf-8", newline="") as file:
+        densities = {row["grade"]: row["density_g_cm3"] for row in DictReader(file)}
+    grade = st.selectbox(
+        "Material grade", [None, *densities],
+        format_func=lambda value: "Custom density" if value is None else value,
+    )
+    preset = densities.get(grade)
+    if preset:
+        st.caption(f"Grade density · {preset} g/cm³")
+        return grade, float(preset)
+    if grade is not None:
+        st.caption("Density unavailable in the grade table. Enter a known value if available.")
+    density = st.number_input(
+        "Material density (g/cm³)", min_value=0.0, value=None,
+        placeholder="Enter density", format="%.4f",
+        key=f"manual_density:{grade or 'custom'}",
+    )
+    st.caption("Leave density blank to calculate dimensions and volume only.")
+    return grade, density
 
 
 def read_upload(upload):
@@ -36,11 +65,14 @@ def read_upload(upload):
     return source
 
 
-def calculate(source, mode, density):
+def calculate(source, mode, density, grade=None):
     results = []
     for row_number, row in enumerate(source.to_dict("records"), start=2):
         part_number = row["part_number"]
-        result = {"file_row": row_number, "part_number": part_number}
+        result = {
+            "file_row": row_number, "part_number": part_number,
+            "material_grade": grade, "density_g_cm3": density,
+        }
         try:
             decoded = decode(part_number, mode)
             decoded["warnings"] = " | ".join(decoded["warnings"])
@@ -72,11 +104,17 @@ def safe_csv(frame):
 
 
 def render_results(frame, results):
-    display = frame.reindex(columns=[
+    columns = [
         "part_number", "normalized_designation", "status", "shape", "clearance_deg",
         "tolerance_class", "ic_mm", "thickness_mm", "radius_mm", "gross_volume_mm3",
         "estimated_volume_mm3", "estimated_weight_g",
-    ])
+    ]
+    st.subheader("Results")
+    st.caption("Volume and weight estimates use simplified geometry. Manufacturer-specific features may affect the estimate.")
+    if st.toggle("Show per-insert tolerances"):
+        index = columns.index("tolerance_class") + 1
+        columns[index:index] = TOLERANCE_COLUMNS
+    display = frame.reindex(columns=columns)
     display["status"] = [row.get("geometry_issue", row["status"]) for row in results]
     display.insert(display.columns.get_loc("shape"), "shape_icon", [
         shape_thumbnail(row.get("shape_code"), row.get("nose_angle_deg")) for row in results
@@ -86,8 +124,6 @@ def render_results(frame, results):
         else row.get("shape")
         for row in results
     ]
-    st.subheader("Results")
-    st.caption("Volume and weight estimates use simplified geometry. Manufacturer-specific features may affect the estimate.")
     st.dataframe(
         display, hide_index=True,
         column_config={
@@ -100,6 +136,10 @@ def render_results(frame, results):
             "shape": "Shape",
             "clearance_deg": st.column_config.NumberColumn("Clearance", format="%d°"),
             "tolerance_class": "Tolerance class",
+            **{
+                key: st.column_config.NumberColumn(label, format="±%.3f")
+                for key, label in TOLERANCE_COLUMNS.items()
+            },
             "ic_mm": st.column_config.NumberColumn("Inscribed circle (mm)", format="%.3f"),
             "thickness_mm": st.column_config.NumberColumn("Thickness (mm)", format="%.3f"),
             "radius_mm": st.column_config.NumberColumn("Nose radius (mm)", format="%.3f"),
@@ -111,34 +151,45 @@ def render_results(frame, results):
     st.download_button("Download full results", safe_csv(frame), "insert_results.csv", mime="text/csv")
 
 
-def render_details(results):
-    with st.expander("Details and exceptions"):
-        exception_count = sum(row["status"] != "Estimated" for row in results)
-        if exception_count:
-            st.caption(f"{exception_count} of {len(results)} rows have partial results or need review.")
-        options = sorted(range(len(results)), key=lambda index: results[index]["status"] == "Estimated")
-        selected = st.selectbox(
-            "Insert details", options,
-            format_func=lambda index: f'{results[index]["part_number"]} · row {results[index]["file_row"]}',
+def format_tolerance(value):
+    return f"±{value:.3f}" if value is not None else "—"
+
+
+def render_tolerance_reference():
+    with st.expander("Tolerance reference"):
+        class_rows = []
+        for grade, values in RULES["tolerances"].items():
+            limits = [format_tolerance(value) for value in values]
+            if grade == "M":
+                limits[:2] = ["See class M table"] * 2
+            class_rows.append([grade, *limits])
+        st.caption("Limits are in millimetres. A dash indicates that the rules provide no value.")
+        st.dataframe(pd.DataFrame(class_rows, columns=["Class", *TOLERANCE_COLUMNS.values()]), hide_index=True)
+
+        st.markdown("**Class M by shape and inscribed-circle size**")
+        size_rows = [
+            [shape, " to ".join(f"{value:g}" for value in bounds) if bounds else "Any size",
+             format_tolerance(d), format_tolerance(m)]
+            for shape, bounds, d, m in RULES["m_tolerances"]
+        ]
+        st.dataframe(
+            pd.DataFrame(size_rows, columns=["Shape code", "Inscribed circle (mm)",
+                                             TOLERANCE_COLUMNS["tol_d_mm"], TOLERANCE_COLUMNS["tol_m_mm"]]),
+            hide_index=True,
         )
-        row = results[selected]
-        if row.get("tolerance_class"):
-            st.markdown(f'**Tolerance class {row["tolerance_class"]}** · {row["standard_mode"]}')
-            tolerance_fields = (
-                ("Inscribed circle (d)", "tol_d_mm"),
-                ("Cutting-edge position (m)", "tol_m_mm"),
-                ("Thickness (s)", "tol_s_mm"),
-            )
-            for column, (label, key) in zip(st.columns(3), tolerance_fields):
-                value = row.get(key)
-                column.write(f"**{label}**")
-                column.write(f"±{value:.3f} mm" if value is not None else "Unavailable")
-        if row.get("error"):
-            st.error(row["error"])
-        if row.get("geometry_notes"):
-            st.write(row["geometry_notes"])
-        if row.get("warnings"):
-            st.write(row["warnings"])
+
+
+def render_exceptions(results):
+    exceptions = [
+        {"File row": row["file_row"], "Part number": row["part_number"],
+         "Reason": row.get("error") or row.get("geometry_notes")}
+        for row in results if row["status"] != "Estimated"
+    ]
+    with st.expander(f"Exceptions ({len(exceptions)})"):
+        if exceptions:
+            st.dataframe(pd.DataFrame(exceptions), hide_index=True)
+        else:
+            st.caption("All rows produced volume estimates.")
 
 
 def render_assistant(results):
@@ -179,11 +230,7 @@ def main():
         upload = st.file_uploader("Upload part numbers", type=["csv", "xlsx"])
         st.download_button("Download sample CSV", SAMPLE.read_bytes(), SAMPLE.name, mime="text/csv")
         mode = st.selectbox("Designation format", MODES)
-        density = st.number_input(
-            "Material density (g/cm³)", min_value=0.0, value=None,
-            placeholder="Enter density", format="%.4f",
-        )
-        st.caption("Leave density blank to calculate dimensions and volume only.")
+        grade, density = material_input()
 
     if density is not None and (not isfinite(density) or density <= 0):
         st.error("Enter a positive, finite density.")
@@ -197,9 +244,10 @@ def main():
     if upload is None:
         st.info("Showing the sample file. Upload a CSV or Excel file to analyze your inserts.")
 
-    results = calculate(source, mode, density)
+    results = calculate(source, mode, density, grade)
     render_results(pd.DataFrame(results), results)
-    render_details(results)
+    render_tolerance_reference()
+    render_exceptions(results)
     render_assistant(results)
 
 
