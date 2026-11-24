@@ -26,8 +26,10 @@ def read_upload(upload):
     source.columns = source.columns.str.strip().str.lower()
     if source.columns.duplicated().any():
         raise ValueError("Column names must be unique.")
+    if "part_number" not in source and "name" in source:
+        source = source.rename(columns={"name": "part_number"})
     if "part_number" not in source:
-        raise ValueError("Include a part_number column in your file.")
+        raise ValueError("Include a part_number or Name column in your file.")
     if source.empty:
         raise ValueError("Add at least one insert to the file.")
     return source
@@ -127,7 +129,8 @@ def main():
     results = calculate(source, mode, density)
     frame = pd.DataFrame(results)
     columns = [
-        "part_number", "status", "standard_mode", "shape", "ic_mm", "thickness_mm",
+        "part_number", "normalized_designation", "status", "standard_mode", "shape",
+        "ic_mm", "thickness_mm",
         "radius_mm", "gross_volume_mm3", "estimated_volume_mm3", "estimated_weight_g",
         "geometry_notes", "warnings", "error",
     ]

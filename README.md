@@ -4,7 +4,9 @@ A Streamlit app that decodes turning insert part numbers and estimates volume an
 
 ## Input and results
 
-Upload a UTF-8 CSV or the first worksheet of an XLSX file with a `part_number` column. Add an optional `hole_diameter_mm` column if you know a row's through-hole diameter. The sample includes an illustrative hole diameter. Use the actual drawing value for your parts. Select **Auto**, **ISO metric**, or **ANSI inch**, and optionally supply a batch density in g/cm³. Separate the three ANSI dimension tokens with spaces if the compact designation is ambiguous.
+Upload a UTF-8 CSV or the first worksheet of an XLSX file with a `part_number` or `Name` column. Add an optional `hole_diameter_mm` column if you know a row's through-hole diameter. The sample includes an illustrative hole diameter. Use the actual drawing value for your parts. Select **Auto**, **ISO metric**, or **ANSI inch**, and optionally supply a batch density in g/cm³. Separate the three ANSI dimension tokens with spaces if the compact designation is ambiguous.
+
+The decoder accepts compact or spaced designations and retains trailing labels such as `Z1`, `W`, and `R-Wiper` separately from the normalized designation. It recognizes the round insert `M0` marker whether attached, spaced, or hyphenated. Geometry stays blank when a size or thickness code is absent from the rule tables.
 
 The app preserves input order, flags individual rows that need review, and exports detailed fields and assumptions as CSV. Weight is reported in grams using estimated volume in mm³ multiplied by density in g/cm³ and divided by 1,000.
 

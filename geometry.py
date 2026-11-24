@@ -23,8 +23,8 @@ def estimate(decoded, density, hole_diameter=None):
     factor = area_factor(decoded["shape_code"], decoded["nose_angle_deg"])
     ic, height = decoded["ic_mm"], decoded["thickness_mm"]
     clearance = decoded["clearance_deg"]
-    if factor is None or ic is None or clearance is None:
-        result["geometry_notes"] = "Volume unavailable for this shape, size, or clearance."
+    if factor is None or ic is None or height is None or clearance is None:
+        result["geometry_notes"] = "Volume unavailable for this shape, size, thickness, or clearance."
         return result
 
     top = ic / 2
