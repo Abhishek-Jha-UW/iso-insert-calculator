@@ -10,7 +10,7 @@ The decoder accepts compact or spaced designations and retains trailing labels s
 
 Download the Excel template from the sidebar and paste designations into the first worksheet. The app preserves input order, flags individual rows that need review, and exports detailed fields and assumptions as an Excel workbook. Weight is reported in grams using estimated volume in mm³ multiplied by density in g/cm³ and divided by 1,000.
 
-Select **Demo grade** to try an illustrative batch density of 10.0 g/cm³. Use **Custom density** to enter the actual material density, or leave it blank to omit weight. The results workbook records the grade and density used.
+Select **Manual entry** to type one part number per line or paste tab-separated rows from the Excel template without headers. Select **Demo grade** to try an illustrative batch density of 15.0 g/cm³. Use **Custom density** to enter the actual material density, or leave it blank to omit weight. The results workbook records the grade and density used.
 
 Open **Tolerance reference** for limits by class, including the shape and size lookup for class M. Use **Show per-insert tolerances** to compare the resolved limits in the results table. **Exceptions** lists rows with incomplete geometry or input errors.
 
@@ -18,7 +18,7 @@ Open **Tolerance reference** for limits by class, including the shape and size l
 
 The calculator applies the catalog dimensions in `rules/catalog_dimension_overrides.json` to matching normalized ISO base designations. The results workbook identifies the dimension basis and catalog URL. Suffix variants use these base dimensions for estimates. Catalog values for another manufacturer's part do not establish the dimensions of a particular suffix variant.
 
-Gross volume uses an ideal circular or polygonal body, including a six-sided tangential outline with alternating 80° and 160° corners for trigons. It uses the nominal inscribed circle at the cutting face and tapers the profile by the coded clearance angle over the nominal thickness. Mounting-hole thumbnails are schematic.
+Gross volume uses an ideal circular or polygonal body, including a six-sided tangential outline with alternating 80° and 160° corners for trigons. It uses the nominal inscribed circle at the cutting face and tapers the profile by the coded clearance angle over the nominal thickness. Mounting-hole thumbnails pair the insert outline viewed from above with a cross-section of its coded mounting style. Both views are schematic.
 
 Net volume subtracts a centered cylindrical bore and the additional material removed by the coded countersinks. A configuration without a fixing hole uses the gross estimate as its modeled net. Net stays blank for special configurations or an incomplete set of mounting dimensions. When only the bore is known for a countersunk hole, the workbook reports a bore-only volume separately. Both gross and net estimates exclude corner rounding, chipbreakers, coatings, and other manufacturer-specific detail. Keep the JSON tables synchronized with the Markdown when revising the rules.
 

@@ -4,7 +4,7 @@ from math import cos, pi, radians, sin, tan
 from urllib.parse import quote
 
 
-def shape_thumbnail(code, nose_angle_deg):
+def shape_outline(code, nose_angle_deg):
     if code == "R":
         outline = '<circle cx="20" cy="20" r="14"/>'
     elif code == "W":
@@ -30,6 +30,13 @@ def shape_thumbnail(code, nose_angle_deg):
         coordinates = " ".join(f"{x:.2f},{y:.2f}" for x, y in points)
         outline = f'<polygon points="{coordinates}"/>'
 
+    return outline
+
+
+def shape_thumbnail(code, nose_angle_deg):
+    outline = shape_outline(code, nose_angle_deg)
+    if outline is None:
+        return None
     svg = (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40">'
         f'<g fill="#f3c75b" stroke="#604512" stroke-width="1.5" stroke-linejoin="round">{outline}</g>'

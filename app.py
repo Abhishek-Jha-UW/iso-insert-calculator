@@ -31,7 +31,7 @@ def material_input():
     with GRADE_TABLE.open(encoding="utf-8", newline="") as file:
         densities = {row["grade"]: row["density_g_cm3"] for row in DictReader(file)}
     grade = st.selectbox(
-        "Material grade", [None, *densities],
+        "Density preset", [None, *densities],
         format_func=lambda value: "Custom density" if value is None else value,
     )
     preset = densities.get(grade)
@@ -70,9 +70,23 @@ def read_upload(upload):
     return source
 
 
-def calculate(source, mode, density, grade=None):
+def read_manual(text):
+    columns = ("part_number", *HOLE_COLUMNS)
+    records = []
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        values = line.split("\t")
+        if len(values) > len(columns):
+            raise ValueError("A pasted row has too many columns. Use the Excel template's column order.")
+        values.extend([""] * (len(columns) - len(values)))
+        records.append([value.strip() for value in values])
+    return pd.DataFrame(records, columns=columns)
+
+
+def calculate(source, mode, density, grade=None, first_row=2):
     results = []
-    for row_number, row in enumerate(source.to_dict("records"), start=2):
+    for row_number, row in enumerate(source.to_dict("records"), start=first_row):
         part_number = row["part_number"]
         result = {
             "file_row": row_number, "part_number": part_number,
@@ -126,7 +140,11 @@ def render_results(frame, results):
     display = frame.reindex(columns=columns)
     display["status"] = [row.get("geometry_issue", row["status"]) for row in results]
     display["mounting_icon"] = [
-        mounting_thumbnail(row.get("configuration_code"), row.get("clearance_deg")) for row in results
+        mounting_thumbnail(
+            row.get("configuration_code"), row.get("clearance_deg"),
+            row.get("shape_code"), row.get("nose_angle_deg"),
+        )
+        for row in results
     ]
     display.insert(display.columns.get_loc("shape"), "shape_icon", [
         shape_thumbnail(row.get("shape_code"), row.get("nose_angle_deg")) for row in results
@@ -136,6 +154,15 @@ def render_results(frame, results):
         else row.get("shape")
         for row in results
     ]
+    display["net_status"] = display["net_status"].replace({
+        "Missing bore diameter": "Bore needed",
+        "Bore deducted only · missing countersink dimensions": "Countersink needed",
+    })
+    if display.size <= pd.get_option("styler.render.max_elements"):
+        display = display.style.map(
+            lambda value: "color: #708094" if value in ("Bore needed", "Countersink needed") else "",
+            subset=["net_status"],
+        )
     st.dataframe(
         display, hide_index=True,
         column_config={
@@ -156,13 +183,16 @@ def render_results(frame, results):
             "thickness_mm": st.column_config.NumberColumn("Thickness (mm)", format="%.3f"),
             "radius_mm": st.column_config.NumberColumn("Nose radius (mm)", format="%.3f"),
             "mounting_icon": st.column_config.ImageColumn(
-                "Mounting hole", width="small", help="Schematic cross-section of the coded mounting style."
+                "Mounting hole", width=116,
+                help="Left: insert viewed from above. Right: cross-section of the coded mounting hole. Sketches are schematic.",
             ),
             "gross_volume_mm3": st.column_config.NumberColumn("Gross volume (mm³)", format="%.2f"),
             "net_volume_mm3": st.column_config.NumberColumn("Net volume (mm³)", format="%.2f"),
             "gross_weight_g": st.column_config.NumberColumn("Gross weight (g)", format="%.3f"),
             "net_weight_g": st.column_config.NumberColumn("Net weight (g)", format="%.3f"),
-            "net_status": "Net basis",
+            "net_status": st.column_config.TextColumn(
+                "Net basis", help="Bore needed or Countersink needed means a measurement is required for net volume."
+            ),
         },
     )
     st.download_button(
@@ -199,9 +229,9 @@ def render_tolerance_reference():
         )
 
 
-def render_exceptions(results):
+def render_exceptions(results, manual=False):
     exceptions = [
-        {"File row": row["file_row"], "Part number": row["part_number"],
+        {"Input row" if manual else "File row": row["file_row"], "Part number": row["part_number"],
          "Reason": row.get("error") or row.get("geometry_notes")}
         for row in results if row["status"] != "Estimated"
     ]
@@ -213,14 +243,16 @@ def render_exceptions(results):
 
 
 def render_assistant(results):
-    with st.expander("Material density and result interpretation"):
-        if not available():
-            st.caption("AI assistance is unavailable on this deployment.")
-            return
-        st.caption("Request an indicative density range or an explanation of one calculated insert.")
+    if not available():
+        return
+    with st.expander("Optional AI guidance"):
+        st.caption("Ask for a rough density range or an explanation of an insert. To use a density, enter it under Custom density.")
         options = [None] + [i for i, row in enumerate(results) if "shape" in row]
         with st.form("interpretation"):
-            material = st.text_input("Material or grade", max_chars=100, placeholder="e.g. WC–Co carbide")
+            material = st.text_input(
+                "Material for a rough density range (optional)", max_chars=100,
+                placeholder="e.g. WC–Co carbide",
+            )
             index = st.selectbox(
                 "Insert to explain", options,
                 format_func=lambda i: "Density guidance only" if i is None else
@@ -249,7 +281,8 @@ def main():
 
     with st.sidebar:
         st.header("Inputs")
-        upload = st.file_uploader("Upload part numbers", type=["csv", "xlsx"])
+        manual = st.radio("Input method", ["Upload file", "Manual entry"]) == "Manual entry"
+        upload = None if manual else st.file_uploader("Upload part numbers", type=["csv", "xlsx"])
         st.download_button(
             "Download Excel template", upload_template(), "insert_upload_template.xlsx", mime=MIME_XLSX,
         )
@@ -261,18 +294,32 @@ def main():
         return
 
     try:
-        source = read_upload(upload)
+        if manual:
+            with st.form("manual_entry"):
+                entries = st.text_area(
+                    "Part numbers", placeholder="CCGT 060202\nWCGW 020102",
+                    help="Enter one part number per line. You can also paste rows from the Excel template without the headers to include mounting measurements.",
+                )
+                st.form_submit_button("Calculate parts", type="primary")
+            source = read_manual(entries)
+            if source.empty:
+                st.caption("Enter or paste your part numbers to calculate results.")
+                st.caption("Made by AB")
+                return
+        else:
+            source = read_upload(upload)
     except (ValueError, OSError, ImportError, BadZipFile) as exc:
-        st.error(f"Unable to read the upload. {exc}")
+        st.error(f"Unable to read the input. {exc}")
         return
-    if upload is None:
+    if not manual and upload is None:
         st.info("Showing the sample file. Upload a CSV or Excel file to analyze your inserts.")
 
-    results = calculate(source, mode, density, grade)
+    results = calculate(source, mode, density, grade, first_row=1 if manual else 2)
     render_results(pd.DataFrame(results), results)
     render_tolerance_reference()
-    render_exceptions(results)
+    render_exceptions(results, manual)
     render_assistant(results)
+    st.caption("Made by AB")
 
 
 if __name__ == "__main__":
