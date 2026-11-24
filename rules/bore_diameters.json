@@ -1,0 +1,178 @@
+{
+  "standards": [
+    {
+      "source": "ISO 6987:2012, Table 7",
+      "url": "https://standards.iteh.ai/catalog/standards/iso/72c3f4e5-3fad-45d8-a2ba-89b40bc95cb4/iso-6987-2012",
+      "diameter": 2.8,
+      "designations": [
+        "CCMT 060202",
+        "CCMT 060204",
+        "CCMW 060202",
+        "CCMW 060204"
+      ]
+    },
+    {
+      "source": "ISO 6987:2012, Table 7",
+      "url": "https://standards.iteh.ai/catalog/standards/iso/72c3f4e5-3fad-45d8-a2ba-89b40bc95cb4/iso-6987-2012",
+      "diameter": 3.4,
+      "designations": [
+        "CCMT 080304",
+        "CCMT 080308",
+        "CCMW 080304",
+        "CCMW 080308"
+      ]
+    },
+    {
+      "source": "ISO 6987:2012, Table 7",
+      "url": "https://standards.iteh.ai/catalog/standards/iso/72c3f4e5-3fad-45d8-a2ba-89b40bc95cb4/iso-6987-2012",
+      "diameter": 4.4,
+      "designations": [
+        "CCMT 09T304",
+        "CCMT 09T308",
+        "CCMW 09T304",
+        "CCMW 09T308"
+      ]
+    },
+    {
+      "source": "ISO 6987:2012, Table 7",
+      "url": "https://standards.iteh.ai/catalog/standards/iso/72c3f4e5-3fad-45d8-a2ba-89b40bc95cb4/iso-6987-2012",
+      "diameter": 5.5,
+      "designations": [
+        "CCMT 120404",
+        "CCMT 120408",
+        "CCMT 120412",
+        "CCMW 120404",
+        "CCMW 120408",
+        "CCMW 120412"
+      ]
+    },
+    {
+      "source": "ISO 3364:2017, Table 3",
+      "url": "https://cdn.standards.iteh.ai/samples/69204/5c26f147a631402e926e94a729f2f6d6/ISO-3364-2017.pdf",
+      "diameter": 5.16,
+      "designations": [
+        "SNMA 120408",
+        "SNMA 120412",
+        "SNMA 120416",
+        "SNMM 120408",
+        "SNMM 120412",
+        "SNMM 120416",
+        "SNMG 120408",
+        "SNMG 120412",
+        "SNMG 120416"
+      ]
+    },
+    {
+      "source": "ISO 3364:2017, Table 4",
+      "url": "https://cdn.standards.iteh.ai/samples/69204/5c26f147a631402e926e94a729f2f6d6/ISO-3364-2017.pdf",
+      "diameter": 5.16,
+      "designations": [
+        "CNMA 120408",
+        "CNMA 120412",
+        "CNMA 120416",
+        "CNMM 120408",
+        "CNMM 120412",
+        "CNMM 120416",
+        "CNMG 120408",
+        "CNMG 120412",
+        "CNMG 120416"
+      ]
+    }
+  ],
+  "catalog": [
+    {
+      "manufacturer": "Edgetech",
+      "source": "Edgetech catalog",
+      "url": "https://www.edgetech.kr/pcd-inserts/c-type/",
+      "diameter": 2.8,
+      "designations": [
+        "CCGT 060204",
+        "CCGW 060202"
+      ]
+    },
+    {
+      "manufacturer": "Edgetech",
+      "source": "Edgetech catalog",
+      "url": "https://www.edgetech.kr/pcd-inserts/c-type/",
+      "diameter": 4.4,
+      "designations": [
+        "CCGW 09T304",
+        "CCGW 09T312"
+      ]
+    },
+    {
+      "manufacturer": "Edgetech",
+      "source": "Edgetech catalog",
+      "url": "https://www.edgetech.kr/pcd-inserts/c-type/",
+      "diameter": 5.5,
+      "designations": [
+        "CCGW 120408"
+      ]
+    },
+    {
+      "manufacturer": "Edgetech",
+      "source": "Edgetech catalog",
+      "url": "https://www.edgetech.kr/pcd-inserts/d-type/",
+      "diameter": 2.8,
+      "designations": [
+        "DCGW 070202"
+      ]
+    },
+    {
+      "manufacturer": "Edgetech",
+      "source": "Edgetech catalog",
+      "url": "https://www.edgetech.kr/pcd-inserts/v-type/",
+      "diameter": 2.2,
+      "designations": [
+        "VCGT 070202",
+        "VCGW 070204"
+      ]
+    },
+    {
+      "manufacturer": "Edgetech",
+      "source": "Edgetech catalog",
+      "url": "https://www.edgetech.kr/pcd-inserts/v-type/",
+      "diameter": 2.8,
+      "designations": [
+        "VCGT 110304"
+      ]
+    },
+    {
+      "manufacturer": "Edgetech",
+      "source": "Edgetech catalog",
+      "url": "https://www.edgetech.kr/pcd-inserts/s-type/",
+      "diameter": 5.5,
+      "designations": [
+        "SCGW 120408"
+      ]
+    },
+    {
+      "manufacturer": "Edgetech",
+      "source": "Edgetech catalog",
+      "url": "https://www.edgetech.kr/pcd-inserts/t-type/",
+      "diameter": 2.8,
+      "designations": [
+        "TCGW 110204"
+      ]
+    },
+    {
+      "manufacturer": "Edgetech",
+      "source": "Edgetech catalog",
+      "url": "https://www.edgetech.kr/pcd-inserts/t-type/",
+      "diameter": 4.4,
+      "designations": [
+        "TCGW 16T304"
+      ]
+    },
+    {
+      "manufacturer": "TOTIME",
+      "source": "TOTIME catalog",
+      "url": "https://www.totimetools.co.jp/_files/ugd/a6996b_4c5483ec0b79409aabe1411deefc9658.pdf",
+      "diameter": 2.3,
+      "designations": [
+        "WCGW 020102",
+        "WCGW 020104"
+      ]
+    }
+  ]
+}
