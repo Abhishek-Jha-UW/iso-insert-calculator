@@ -66,7 +66,7 @@ def upload_template():
         "Paste one insert designation per row in column A of Part Numbers, starting at A2.",
         "Keep the column headers as provided. Example designation: CCGT 060202 Z1.",
         "Column B is optional. Enter the cylindrical bore diameter in millimetres when known.",
-        "For a countersink, enter the opening diameter and depth on the applicable face in millimetres.",
+        "To include a countersink, optionally enter its opening diameter and depth in millimetres.",
         "Use top measurements for one-sided countersinks, and both faces for two-sided countersinks.",
         "Save the workbook and upload it to the calculator. Select a grade or enter density in the app.",
     ):

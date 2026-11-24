@@ -92,7 +92,7 @@ def manual_input():
                 "Hole diameter (mm)", "Top countersink opening (mm)", "Top countersink depth (mm)",
                 "Bottom countersink opening (mm)", "Bottom countersink depth (mm)",
             )
-            st.caption("Enter one part per row. For one-sided countersinks, fill in the top opening and depth.")
+            st.caption("Enter the hole diameter for a bore-only estimate. Add the opening and depth to include a countersink. Use the top fields for a one-sided countersink.")
             blank = pd.DataFrame({
                 "part_number": pd.Series([""], dtype="string"),
                 **{field: pd.Series([None], dtype="Float64") for field in HOLE_COLUMNS},
@@ -169,7 +169,7 @@ def render_results(frame, results):
     estimates.metric("Gross estimates", estimated)
     net.metric("Net estimates", sum(row.get("net_volume_mm3") is not None for row in results))
     review.metric("Exceptions", len(results) - estimated)
-    st.caption("Gross uses the modeled blank. Net deducts the fixing hole and any coded countersinks when dimensions are supplied. Weights require density.")
+    st.caption("Net deducts the cylindrical bore. Countersinks are included when all applicable measurements are supplied. Weights require density.")
     st.caption("Estimates exclude corner rounding, chipbreakers, and other manufacturer-specific features.")
     if st.toggle("Show per-insert tolerances"):
         index = columns.index("tolerance_class") + 1
@@ -193,11 +193,11 @@ def render_results(frame, results):
     ]
     display["net_status"] = display["net_status"].replace({
         "Missing bore diameter": "Bore needed",
-        "Bore deducted only · missing countersink dimensions": "Countersink needed",
+        "Bore only · countersink omitted": "Bore only",
     })
     if display.size <= pd.get_option("styler.render.max_elements"):
         display = display.style.map(
-            lambda value: "color: #708094" if value in ("Bore needed", "Countersink needed") else "",
+            lambda value: "color: #708094" if value in ("Bore needed", "Bore only") else "",
             subset=["net_status"],
         )
     st.dataframe(
@@ -228,7 +228,7 @@ def render_results(frame, results):
             "gross_weight_g": st.column_config.NumberColumn("Gross weight (g)", format="%.3f"),
             "net_weight_g": st.column_config.NumberColumn("Net weight (g)", format="%.3f"),
             "net_status": st.column_config.TextColumn(
-                "Net basis", help="Bore needed or Countersink needed means a measurement is required for net volume."
+                "Net basis", help="Bore only means the cylinder was deducted and countersinks were omitted."
             ),
         },
     )

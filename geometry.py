@@ -119,5 +119,5 @@ def mounting_deduction(code, bore_diameter, top_sink, bottom_sink, top, bottom, 
     if depth_total > height:
         raise ValueError("Combined countersink depth cannot exceed the insert thickness.")
     if incomplete:
-        return None, bore, "Bore deducted only · missing countersink dimensions"
+        return bore, bore, "Bore only · countersink omitted"
     return bore + extra, bore, "Bore and countersink deducted"
