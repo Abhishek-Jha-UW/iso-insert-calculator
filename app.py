@@ -84,6 +84,43 @@ def read_manual(text):
     return pd.DataFrame(records, columns=columns)
 
 
+def manual_input():
+    measure = st.toggle("Enter hole dimensions directly")
+    with st.form("manual_entry"):
+        if measure:
+            labels = (
+                "Hole diameter (mm)", "Top countersink opening (mm)", "Top countersink depth (mm)",
+                "Bottom countersink opening (mm)", "Bottom countersink depth (mm)",
+            )
+            st.caption("Enter one part per row. For one-sided countersinks, fill in the top opening and depth.")
+            blank = pd.DataFrame({
+                "part_number": pd.Series([""], dtype="string"),
+                **{field: pd.Series([None], dtype="Float64") for field in HOLE_COLUMNS},
+            })
+            edited = st.data_editor(
+                blank, key="manual_mounting_dimensions", num_rows="dynamic", hide_index=True,
+                column_config={
+                    "part_number": st.column_config.TextColumn("Part number", width="medium"),
+                    **{
+                        field: st.column_config.NumberColumn(label, min_value=0.0)
+                        for field, label in zip(HOLE_COLUMNS, labels)
+                    },
+                },
+            )
+        else:
+            entries = st.text_area(
+                "Part numbers", placeholder="CCGT 060202\nWCGW 020102",
+                help="Enter one part number per line, or paste Excel template rows without the headers.",
+            )
+        st.form_submit_button("Calculate parts", type="primary")
+
+    if not measure:
+        return read_manual(entries)
+    source = edited.astype("string").fillna("")
+    source["part_number"] = source["part_number"].str.strip()
+    return source.loc[source.ne("").any(axis=1)]
+
+
 def calculate(source, mode, density, grade=None, first_row=2):
     results = []
     for row_number, row in enumerate(source.to_dict("records"), start=first_row):
@@ -295,13 +332,7 @@ def main():
 
     try:
         if manual:
-            with st.form("manual_entry"):
-                entries = st.text_area(
-                    "Part numbers", placeholder="CCGT 060202\nWCGW 020102",
-                    help="Enter one part number per line. You can also paste rows from the Excel template without the headers to include mounting measurements.",
-                )
-                st.form_submit_button("Calculate parts", type="primary")
-            source = read_manual(entries)
+            source = manual_input()
             if source.empty:
                 st.caption("Enter or paste your part numbers to calculate results.")
                 st.caption("Made by AB")
