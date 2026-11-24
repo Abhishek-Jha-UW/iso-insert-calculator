@@ -1,7 +1,8 @@
-part_number,hole_diameter_mm
-CNMG 120408,
-CNMG 432,
-CCMT 09T304,
-SNMA 120408,5
-RNMG 1204-M0,
-WNMG 080408,
+part_number,hole_diameter_mm,top_countersink_diameter_mm,top_countersink_depth_mm,bottom_countersink_diameter_mm,bottom_countersink_depth_mm
+CNMG 120408,,,,,
+CNMG 432,,,,,
+CCMT 09T304,,,,,
+SNMA 120408,5,,,,
+RNMG 1204-M0,,,,,
+WNMG 080408,,,,,
+WCGW 020102 Z3,2.3,2.7,0.35,,
