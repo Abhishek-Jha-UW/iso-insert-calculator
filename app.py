@@ -11,6 +11,7 @@ import streamlit as st
 from openai import OpenAIError
 
 from branding import render_header
+from bore_lookup import MANUFACTURERS, resolve_bore
 from decoder import MODES, RULES, decode
 from excel_output import MIME_XLSX, results_workbook, upload_template
 from geometry import estimate
@@ -121,7 +122,7 @@ def manual_input():
     return source.loc[source.ne("").any(axis=1)]
 
 
-def calculate(source, mode, density, grade=None, first_row=2):
+def calculate(source, mode, density, grade=None, first_row=2, manufacturer=None, allow_catalog=False):
     results = []
     for row_number, row in enumerate(source.to_dict("records"), start=first_row):
         part_number = row["part_number"]
@@ -141,8 +142,14 @@ def calculate(source, mode, density, grade=None, first_row=2):
                 except ValueError as exc:
                     raise ValueError(f"{field} must be numeric.") from exc
             result.update(inputs)
+            bore, bore_source, bore_url, bore_warning = resolve_bore(
+                decoded, inputs[HOLE_COLUMNS[0]], manufacturer, allow_catalog
+            )
+            result.update(bore_used_mm=bore, bore_source=bore_source, bore_source_url=bore_url)
+            if bore_warning:
+                result["warnings"] = " | ".join(filter(None, (result["warnings"], bore_warning)))
             calculation = estimate(
-                decoded, density, inputs[HOLE_COLUMNS[0]],
+                decoded, density, bore,
                 tuple(inputs[field] for field in HOLE_COLUMNS[1:3]),
                 tuple(inputs[field] for field in HOLE_COLUMNS[3:5]),
             )
@@ -161,6 +168,7 @@ def render_results(frame, results):
         "part_number", "normalized_designation", "status", "shape", "clearance_deg",
         "tolerance_class", "ic_mm", "thickness_mm", "radius_mm", "mounting_icon",
         "gross_volume_mm3", "net_volume_mm3", "gross_weight_g", "net_weight_g", "net_status",
+        "bore_used_mm", "bore_source",
     ]
     st.subheader("Results")
     total, estimates, net, review = st.columns(4)
@@ -229,6 +237,10 @@ def render_results(frame, results):
             "net_weight_g": st.column_config.NumberColumn("Net weight (g)", format="%.3f"),
             "net_status": st.column_config.TextColumn(
                 "Net basis", help="Bore only means the cylinder was deducted and countersinks were omitted."
+            ),
+            "bore_used_mm": st.column_config.NumberColumn("Bore used (mm)", format="%.2f"),
+            "bore_source": st.column_config.TextColumn(
+                "Bore source", help="The source link is included in the Excel results."
             ),
         },
     )
@@ -325,6 +337,16 @@ def main():
         )
         mode = st.selectbox("Designation format", MODES)
         grade, density = material_input()
+        with st.expander("Bore lookup options"):
+            manufacturer = st.selectbox(
+                "Manufacturer", [None, *MANUFACTURERS],
+                format_func=lambda value: value or "Unknown",
+                help="Select only if you know the manufacturer of the parts in this batch.",
+            )
+            allow_catalog = st.checkbox(
+                "Allow catalog estimates",
+                help="Use a published bore for the same base designation when the exact variant is unverified.",
+            )
 
     if density is not None and (not isfinite(density) or density <= 0):
         st.error("Enter a positive, finite density.")
@@ -345,7 +367,10 @@ def main():
     if not manual and upload is None:
         st.info("Showing the sample file. Upload a CSV or Excel file to analyze your inserts.")
 
-    results = calculate(source, mode, density, grade, first_row=1 if manual else 2)
+    results = calculate(
+        source, mode, density, grade, first_row=1 if manual else 2,
+        manufacturer=manufacturer, allow_catalog=allow_catalog,
+    )
     render_results(pd.DataFrame(results), results)
     render_tolerance_reference()
     render_exceptions(results, manual)
