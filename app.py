@@ -10,9 +10,12 @@ import pandas as pd
 import streamlit as st
 from openai import OpenAIError
 
+from branding import render_header
 from decoder import MODES, RULES, decode
+from excel_output import MIME_XLSX, results_workbook, upload_template
 from geometry import estimate
 from interpretation import available, interpret
+from mounting import HOLE_COLUMNS, mounting_thumbnail
 from shape_icons import shape_thumbnail
 
 SAMPLE = Path(__file__).parent / "samples" / "sample_inserts.csv"
@@ -34,6 +37,8 @@ def material_input():
     preset = densities.get(grade)
     if preset:
         st.caption(f"Grade density · {preset} g/cm³")
+        if grade == "Demo grade":
+            st.caption("Illustrative density for testing. Use Custom density for actual parts.")
         return grade, float(preset)
     if grade is not None:
         st.caption("Density unavailable in the grade table. Enter a known value if available.")
@@ -77,15 +82,22 @@ def calculate(source, mode, density, grade=None):
             decoded = decode(part_number, mode)
             decoded["warnings"] = " | ".join(decoded["warnings"])
             result.update(decoded)
-            hole = row.get("hole_diameter_mm", "").strip()
-            try:
-                hole_diameter = float(hole) if hole else None
-            except ValueError as exc:
-                raise ValueError("hole_diameter_mm must be numeric.") from exc
-            calculation = estimate(decoded, density, hole_diameter)
+            inputs = {}
+            for field in HOLE_COLUMNS:
+                value = row.get(field, "").strip()
+                try:
+                    inputs[field] = float(value) if value else None
+                except ValueError as exc:
+                    raise ValueError(f"{field} must be numeric.") from exc
+            result.update(inputs)
+            calculation = estimate(
+                decoded, density, inputs[HOLE_COLUMNS[0]],
+                tuple(inputs[field] for field in HOLE_COLUMNS[1:3]),
+                tuple(inputs[field] for field in HOLE_COLUMNS[3:5]),
+            )
             result.update(calculation)
             result["status"] = (
-                "Estimated" if calculation["estimated_volume_mm3"] is not None else "Dimensions only"
+                "Estimated" if calculation["gross_volume_mm3"] is not None else "Dimensions only"
             )
         except ValueError as exc:
             result.update(status="Review input", error=str(exc))
@@ -93,29 +105,29 @@ def calculate(source, mode, density, grade=None):
     return results
 
 
-def safe_csv(frame):
-    export = frame.copy()
-    export["part_number"] = export["part_number"].map(
-        lambda value: "'" + value
-        if value.startswith(("\t", "\r", "\n")) or value.lstrip().startswith(("=", "+", "-", "@"))
-        else value
-    )
-    return export.to_csv(index=False).encode("utf-8-sig")
-
-
 def render_results(frame, results):
     columns = [
         "part_number", "normalized_designation", "status", "shape", "clearance_deg",
-        "tolerance_class", "ic_mm", "thickness_mm", "radius_mm", "gross_volume_mm3",
-        "estimated_volume_mm3", "estimated_weight_g",
+        "tolerance_class", "ic_mm", "thickness_mm", "radius_mm", "mounting_icon",
+        "gross_volume_mm3", "net_volume_mm3", "gross_weight_g", "net_weight_g", "net_status",
     ]
     st.subheader("Results")
-    st.caption("Volume and weight estimates use simplified geometry. Manufacturer-specific features may affect the estimate.")
+    total, estimates, net, review = st.columns(4)
+    estimated = sum(row["status"] == "Estimated" for row in results)
+    total.metric("Parts loaded", len(results))
+    estimates.metric("Gross estimates", estimated)
+    net.metric("Net estimates", sum(row.get("net_volume_mm3") is not None for row in results))
+    review.metric("Exceptions", len(results) - estimated)
+    st.caption("Gross uses the modeled blank. Net deducts the fixing hole and any coded countersinks when dimensions are supplied. Weights require density.")
+    st.caption("Estimates exclude corner rounding, chipbreakers, and other manufacturer-specific features.")
     if st.toggle("Show per-insert tolerances"):
         index = columns.index("tolerance_class") + 1
         columns[index:index] = TOLERANCE_COLUMNS
     display = frame.reindex(columns=columns)
     display["status"] = [row.get("geometry_issue", row["status"]) for row in results]
+    display["mounting_icon"] = [
+        mounting_thumbnail(row.get("configuration_code"), row.get("clearance_deg")) for row in results
+    ]
     display.insert(display.columns.get_loc("shape"), "shape_icon", [
         shape_thumbnail(row.get("shape_code"), row.get("nose_angle_deg")) for row in results
     ])
@@ -143,12 +155,20 @@ def render_results(frame, results):
             "ic_mm": st.column_config.NumberColumn("Inscribed circle (mm)", format="%.3f"),
             "thickness_mm": st.column_config.NumberColumn("Thickness (mm)", format="%.3f"),
             "radius_mm": st.column_config.NumberColumn("Nose radius (mm)", format="%.3f"),
+            "mounting_icon": st.column_config.ImageColumn(
+                "Mounting hole", width="small", help="Schematic cross-section of the coded mounting style."
+            ),
             "gross_volume_mm3": st.column_config.NumberColumn("Gross volume (mm³)", format="%.2f"),
-            "estimated_volume_mm3": st.column_config.NumberColumn("Estimated volume (mm³)", format="%.2f"),
-            "estimated_weight_g": st.column_config.NumberColumn("Estimated weight (g)", format="%.3f"),
+            "net_volume_mm3": st.column_config.NumberColumn("Net volume (mm³)", format="%.2f"),
+            "gross_weight_g": st.column_config.NumberColumn("Gross weight (g)", format="%.3f"),
+            "net_weight_g": st.column_config.NumberColumn("Net weight (g)", format="%.3f"),
+            "net_status": "Net basis",
         },
     )
-    st.download_button("Download full results", safe_csv(frame), "insert_results.csv", mime="text/csv")
+    st.download_button(
+        "Download Excel results", results_workbook(frame), "insert_results.xlsx",
+        mime=MIME_XLSX, type="primary",
+    )
 
 
 def format_tolerance(value):
@@ -222,13 +242,17 @@ def render_assistant(results):
 
 def main():
     st.set_page_config(page_title="ISO Insert Calculator", layout="wide")
-    st.title("ISO Insert Calculator")
-    st.caption("Decode turning insert designations and estimate volume and weight per insert.")
+    render_header(
+        "ISO Insert Calculator",
+        "Decode turning insert designations and estimate dimensions, volume, and weight.",
+    )
 
     with st.sidebar:
         st.header("Inputs")
         upload = st.file_uploader("Upload part numbers", type=["csv", "xlsx"])
-        st.download_button("Download sample CSV", SAMPLE.read_bytes(), SAMPLE.name, mime="text/csv")
+        st.download_button(
+            "Download Excel template", upload_template(), "insert_upload_template.xlsx", mime=MIME_XLSX,
+        )
         mode = st.selectbox("Designation format", MODES)
         grade, density = material_input()
 

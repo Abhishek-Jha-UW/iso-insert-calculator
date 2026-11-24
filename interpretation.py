@@ -21,7 +21,8 @@ def interpret(material, result=None):
     model = st.secrets.get("OPENAI_MODEL", DEFAULT_MODEL)
     client = OpenAI(api_key=st.secrets["OPENAI_API_KEY"], timeout=20, max_retries=0)
     fields = ("shape", "ic_mm", "thickness_mm", "radius_mm", "density_g_cm3",
-              "estimated_volume_mm3", "estimated_weight_g", "geometry_notes")
+              "gross_volume_mm3", "net_volume_mm3", "gross_weight_g", "net_weight_g",
+              "net_status", "geometry_notes")
     context = {field: result.get(field) for field in fields} if result else None
     response = client.responses.create(
         model=model,

@@ -4,21 +4,23 @@ A Streamlit app that decodes turning insert part numbers and estimates volume an
 
 ## Input and results
 
-Upload a UTF-8 CSV or the first worksheet of an XLSX file with a `part_number` or `Name` column. Add an optional `hole_diameter_mm` column if you know a row's through-hole diameter. The sample includes an illustrative hole diameter. Use the actual drawing value for your parts. Select **Auto**, **ISO metric**, or **ANSI inch**, and optionally supply a batch density in g/cm³. Separate the three ANSI dimension tokens with spaces if the compact designation is ambiguous.
+Upload a UTF-8 CSV or the first worksheet of an XLSX file with a `part_number` or `Name` column. Enter `hole_diameter_mm` for a known cylindrical bore. For a countersink, add the diameter and depth in `top_countersink_diameter_mm` and `top_countersink_depth_mm`. For a two-sided countersink, also enter the matching `bottom_countersink_diameter_mm` and `bottom_countersink_depth_mm` fields. The sample hole measurements are illustrative. Use the drawing values for your parts. Select **Auto**, **ISO metric**, or **ANSI inch**, and optionally supply a batch density in g/cm³. Separate the three ANSI dimension tokens with spaces if the compact designation is ambiguous.
 
 The decoder accepts compact or spaced designations and retains trailing labels such as `Z1`, `W`, and `R-Wiper` separately from the normalized designation. It recognizes the round insert `M0` marker whether attached, spaced, or hyphenated. Geometry stays blank when a size or thickness code is absent from the rule tables.
 
-The app preserves input order, flags individual rows that need review, and exports detailed fields and assumptions as CSV. Weight is reported in grams using estimated volume in mm³ multiplied by density in g/cm³ and divided by 1,000.
+Download the Excel template from the sidebar and paste designations into the first worksheet. The app preserves input order, flags individual rows that need review, and exports detailed fields and assumptions as an Excel workbook. Weight is reported in grams using estimated volume in mm³ multiplied by density in g/cm³ and divided by 1,000.
 
-Select a material grade to use its batch density from `rules/grade_densities.csv`, transcribed from the supplied Toolmaker Solutions grade chart. Use **Custom density** for an unlisted material. A grade with no published density in the chart accepts a manual value or leaves weight blank. The CSV records the grade and density used.
+Select **Demo grade** to try an illustrative batch density of 10.0 g/cm³. Use **Custom density** to enter the actual material density, or leave it blank to omit weight. The results workbook records the grade and density used.
 
 Open **Tolerance reference** for limits by class, including the shape and size lookup for class M. Use **Show per-insert tolerances** to compare the resolved limits in the results table. **Exceptions** lists rows with incomplete geometry or input errors.
 
 ## Geometry assumptions
 
-Gross volume uses an ideal circular, rhombic, or regular polygon body. It uses the nominal inscribed circle at the cutting face and tapers the profile by the coded clearance angle over the nominal thickness. The model excludes corner rounding, countersinks, chipbreakers, coatings, and other manufacturer-specific detail. A supplied through-hole diameter deducts a centered cylinder. When its diameter is unknown, a coded fixing hole is excluded from deductions and the estimate equals gross volume. The results are approximate and can differ from measured part weights.
+The calculator applies the catalog dimensions in `rules/catalog_dimension_overrides.json` to matching normalized ISO base designations. The results workbook identifies the dimension basis and catalog URL. Suffix variants use these base dimensions for estimates. Catalog values for another manufacturer's part do not establish the dimensions of a particular suffix variant.
 
-Some codes decode to dimensions but lack sufficient information for the geometry model. This includes the trigon outline, shapes missing a size lookup, and special clearance angles. See the row notes for coverage. Keep the JSON tables synchronized with the Markdown when revising the rules.
+Gross volume uses an ideal circular or polygonal body, including a six-sided tangential outline with alternating 80° and 160° corners for trigons. It uses the nominal inscribed circle at the cutting face and tapers the profile by the coded clearance angle over the nominal thickness. Mounting-hole thumbnails are schematic.
+
+Net volume subtracts a centered cylindrical bore and the additional material removed by the coded countersinks. A configuration without a fixing hole uses the gross estimate as its modeled net. Net stays blank for special configurations or an incomplete set of mounting dimensions. When only the bore is known for a countersunk hole, the workbook reports a bore-only volume separately. Both gross and net estimates exclude corner rounding, chipbreakers, coatings, and other manufacturer-specific detail. Keep the JSON tables synchronized with the Markdown when revising the rules.
 
 ## Run locally
 

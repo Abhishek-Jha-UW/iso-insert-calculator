@@ -6,9 +6,13 @@ from collections import defaultdict
 from itertools import product
 from pathlib import Path
 
-RULES = json.loads(
-    (Path(__file__).parent / "rules" / "iso_insert_tables.json").read_text(encoding="utf-8")
-)
+RULES_DIR = Path(__file__).parent / "rules"
+RULES = json.loads((RULES_DIR / "iso_insert_tables.json").read_text(encoding="utf-8"))
+CATALOG_OVERRIDES = {
+    designation: entry
+    for entry in json.loads((RULES_DIR / "catalog_dimension_overrides.json").read_text(encoding="utf-8"))
+    for designation in entry["designations"]
+}
 MODES = ("Auto", "ISO metric", "ANSI inch")
 THICKNESS = {row["iso"]: row["mm"] for row in RULES["thickness"]}
 ANSI_SIZES = {row["ansi"]: row["inch"] * 25.4 for row in RULES["sizes"]}
@@ -108,6 +112,11 @@ def decode(part_number, mode="Auto"):
     normalized_dimensions = separator.join(filter(None, (size, thickness, radius)))
     if round_m0:
         normalized_dimensions += "-M0"
+    designation = f"{design} {normalized_dimensions}"
+    catalog_entry = CATALOG_OVERRIDES.get(designation) if standard == "ISO metric" else None
+    if catalog_entry is not None:
+        ic = catalog_entry["ic_mm"]
+        thickness_mm = catalog_entry["thickness_mm"]
     d, m, s = tolerances(grade, shape, ic)
     fixing, chipbreakers = RULES["configuration"][configuration]
     warnings = []
@@ -122,7 +131,9 @@ def decode(part_number, mode="Auto"):
     angle = RULES["clearance"][clearance]
     return {
         "standard_mode": standard, "shape_code": shape, **RULES["shapes"][shape],
-        "normalized_designation": f"{design} {normalized_dimensions}",
+        "normalized_designation": designation,
+        "dimension_basis": "Catalog base designation" if catalog_entry is not None else "Nomenclature tables",
+        "dimension_source_url": catalog_entry["source"] if catalog_entry is not None else None,
         "clearance_code": clearance, "clearance_deg": angle,
         "positive_negative": "Special" if angle is None else ("Negative" if angle == 0 else "Positive"),
         "tolerance_class": grade, "tol_d_mm": d, "tol_m_mm": m, "tol_s_mm": s,
