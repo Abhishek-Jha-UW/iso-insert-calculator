@@ -81,6 +81,102 @@
   ],
   "catalog": [
     {
+      "manufacturer": "Palbit",
+      "source": "Palbit catalog",
+      "url": "https://www.palbit.pt/uploads/Downloads%20Cat%C3%A1logos/Palbit%20Aluminium%20catalogue%20%28metric%29.pdf#page=126",
+      "diameter": 4.4,
+      "designations": [
+        "CCGT 09T304 Z1",
+        "CCGW 09T304 Z1",
+        "CCGW 09T308 Z1"
+      ]
+    },
+    {
+      "manufacturer": "Palbit",
+      "source": "Palbit catalog",
+      "url": "https://www.palbit.pt/uploads/Downloads%20Cat%C3%A1logos/Palbit%20Aluminium%20catalogue%20%28metric%29.pdf#page=130",
+      "diameter": 4.4,
+      "designations": [
+        "TCGT 16T304 Z1",
+        "TCGT 16T308 Z1",
+        "TCGW 16T304 Z1",
+        "TCGW 16T308 Z1"
+      ]
+    },
+    {
+      "manufacturer": "Palbit",
+      "source": "Palbit catalog",
+      "url": "https://www.palbit.pt/uploads/Downloads%20Cat%C3%A1logos/Palbit%20Aluminium%20catalogue%20%28metric%29.pdf#page=130",
+      "diameter": 2.8,
+      "designations": [
+        "TCGT 110208 Z1"
+      ]
+    },
+    {
+      "manufacturer": "Palbit",
+      "source": "Palbit catalog",
+      "url": "https://palbitusa.com/uploads/Download%20Cat%C3%A1logos/Palbit%20C%20-%20Turning.pdf#page=126",
+      "diameter": 2.2,
+      "designations": [
+        "VCGW 070202 Z1",
+        "VCGW 070204 Z1"
+      ]
+    },
+    {
+      "manufacturer": "Palbit",
+      "source": "Palbit catalog",
+      "url": "https://palbitusa.com/uploads/Download%20Cat%C3%A1logos/Palbit%20C%20-%20Turning.pdf#page=126",
+      "diameter": 2.8,
+      "designations": [
+        "VCGW 110302 Z1",
+        "VCGW 110304 Z1",
+        "VCGW 110308 Z1"
+      ]
+    },
+    {
+      "manufacturer": "Palbit",
+      "source": "Palbit catalog",
+      "url": "https://palbitusa.com/uploads/Download%20Cat%C3%A1logos/Palbit%20C%20-%20Turning.pdf#page=126",
+      "diameter": 4.4,
+      "designations": [
+        "VCGW 160402 Z1",
+        "VCGW 160404 Z1",
+        "VCGW 160408 Z1",
+        "VCGW 160412 Z1"
+      ]
+    },
+    {
+      "manufacturer": "Palbit",
+      "source": "Palbit catalog",
+      "url": "https://palbitusa.com/uploads/DOWNLOADS/PILOT-PALBITPCDTurningFYMKT_46_ED.pdf#page=15",
+      "diameter": 2.2,
+      "designations": [
+        "VCGT 070202 Z1",
+        "VCGT 070204 Z1"
+      ]
+    },
+    {
+      "manufacturer": "Palbit",
+      "source": "Palbit catalog",
+      "url": "https://palbitusa.com/uploads/DOWNLOADS/PILOT-PALBITPCDTurningFYMKT_46_ED.pdf#page=15",
+      "diameter": 2.8,
+      "designations": [
+        "VCGT 110302 Z1",
+        "VCGT 110304 Z1"
+      ]
+    },
+    {
+      "manufacturer": "Palbit",
+      "source": "Palbit catalog",
+      "url": "https://palbitusa.com/uploads/DOWNLOADS/PILOT-PALBITPCDTurningFYMKT_46_ED.pdf#page=15",
+      "diameter": 4.4,
+      "designations": [
+        "VCGT 160404 Z1",
+        "VCGT 160408 Z1",
+        "VCGT 160412 Z1"
+      ]
+    },
+    {
       "manufacturer": "Edgetech",
       "source": "Edgetech catalog",
       "url": "https://www.edgetech.kr/pcd-inserts/c-type/",
