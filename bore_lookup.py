@@ -56,7 +56,9 @@ def resolve_bore(decoded, measured, manufacturer=None, allow_catalog=False):
         entry = standard or exact
         return entry["diameter"], entry["source"], entry["url"], None
     if allow_catalog:
-        references = [entry for entry in DATA["catalog"] if base in entry["designations"]]
+        references = [entry for entry in DATA["catalog"] if exact_designation in entry["designations"]]
+        if not references:
+            references = [entry for entry in DATA["catalog"] if base in entry["designations"]]
         if len({entry["diameter"] for entry in references}) == 1:
             entry = references[0]
             return entry["diameter"], f'Estimate · {entry["source"]}', entry["url"], None

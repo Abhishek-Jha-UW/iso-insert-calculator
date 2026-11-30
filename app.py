@@ -175,7 +175,11 @@ def render_results(frame, results):
     estimated = sum(row["status"] == "Estimated" for row in results)
     total.metric("Parts loaded", len(results))
     estimates.metric("Gross estimates", estimated)
-    net.metric("Net estimates", sum(row.get("net_volume_mm3") is not None for row in results))
+    net.metric(
+        "Bore deductions",
+        sum((row.get("mounting_deduction_mm3") or 0) > 0 for row in results),
+        help="Counts inserts for which a bore was subtracted. Inserts without fixing holes are excluded.",
+    )
     review.metric("Exceptions", len(results) - estimated)
     st.caption("Net deducts the cylindrical bore. Countersinks are included when all applicable measurements are supplied. Weights require density.")
     st.caption("Estimates exclude corner rounding, chipbreakers, and other manufacturer-specific features.")
@@ -345,7 +349,7 @@ def main():
             )
             allow_catalog = st.checkbox(
                 "Allow catalog estimates",
-                help="Use a published bore for the same base designation when the exact variant is unverified.",
+                help="Use a published bore as a reference when the manufacturer is unconfirmed. Exact designations are preferred.",
             )
 
     if density is not None and (not isfinite(density) or density <= 0):
