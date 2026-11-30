@@ -13,6 +13,9 @@ ISO_BORES = {
     designation: entry for entry in DATA["standards"] for designation in entry["designations"]
 }
 MANUFACTURERS = sorted({entry["manufacturer"] for entry in DATA["catalog"]})
+ISO6987_ESTIMATE_FAMILIES = frozenset(ISO6987["estimate_families"])
+ISO6987_IC_BORES = {float(ic): bore for ic, bore in ISO6987["bore_by_ic_mm"].items()}
+ISO6987_ROUND_BORES = {float(diameter): bore for diameter, bore in ISO6987["round_bore_by_diameter_mm"].items()}
 
 
 def iso6987_bore(decoded):
@@ -55,6 +58,13 @@ def resolve_bore(decoded, measured, manufacturer=None, allow_catalog=False):
     if standard or exact:
         entry = standard or exact
         return entry["diameter"], entry["source"], entry["url"], None
+    rough_bore = estimate_iso6987_bore(decoded)
+    if rough_bore is not None:
+        return (
+            rough_bore, "ISO 6987-based bore estimate", ISO6987["url"],
+            "Table 1 bore estimated from nominal size and mounting style. "
+            "Tolerance class and extra suffixes are ignored for this deduction.",
+        )
     if allow_catalog:
         references = [entry for entry in DATA["catalog"] if exact_designation in entry["designations"]]
         if not references:
@@ -63,3 +73,22 @@ def resolve_bore(decoded, measured, manufacturer=None, allow_catalog=False):
             entry = references[0]
             return entry["diameter"], f'Estimate · {entry["source"]}', entry["url"], None
     return None, None, None, None
+
+
+def estimate_iso6987_bore(decoded):
+    """Use a discrete Table 1 size for compatible rough estimates."""
+    family = decoded["shape_code"] + decoded["clearance_code"]
+    ic = decoded["ic_mm"]
+    if (
+        family not in ISO6987_ESTIMATE_FAMILIES or decoded["configuration_code"] not in {"T", "W"}
+        or ic is None or decoded["thickness_mm"] is None
+    ):
+        return None
+    if decoded["shape_code"] == "R":
+        # Round Table 1 uses nominal metric diameters, distinct from non-round IC groups.
+        return ISO6987_ROUND_BORES.get(ic)
+    return next(
+        (bore for nominal, bore in ISO6987_IC_BORES.items()
+         if isclose(nominal, ic, rel_tol=0, abs_tol=0.01)),
+        None,
+    )

@@ -1,6 +1,17 @@
 {
   "source": "ISO 6987:2012, Table 1",
   "url": "https://cdn.standards.iteh.ai/samples/55467/8ec707b619d4495f8835a8e569c282a4/ISO-6987-2012.pdf#page=7",
+  "estimate_families": ["TC", "TP", "SC", "SP", "CC", "CP", "DC", "VB", "VC", "RC", "RP", "WC"],
+  "round_bore_by_diameter_mm": {
+    "6": 2.8,
+    "8": 3.4,
+    "10": 4.4,
+    "12": 4.4,
+    "16": 5.5,
+    "20": 6.5,
+    "25": 8.6,
+    "32": 8.6
+  },
   "bore_by_ic_mm": {
     "4.760": 2.15,
     "5.560": 2.5,
