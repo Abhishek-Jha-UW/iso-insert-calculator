@@ -16,6 +16,10 @@ Open **Tolerance reference** for limits by class, including the shape and size l
 
 ## Geometry assumptions
 
+The expanded ISO 6987 lookup uses the Table 1 cylindrical diameter `d1` for verified metric TC, TP, SC, SP, and CP size entries (Tables 3–6 and 8), where the decoded inscribed circle agrees with the documented size. Existing CC and ISO 3364 lookups still apply. The expanded lookup requires tolerance class M, mounting code T or W, and no unverified suffix. It does not extrapolate to nearby sizes, round inserts, or other families.
+
+With only a bore diameter, net volume deducts a full-thickness cylinder. This is a bore-only weight estimate. The app can still deduct countersinks when the user supplies all applicable measurements.
+
 The app uses a measured bore first. For supported metric designations, it can also use an exact entry from ISO 6987 or ISO 3364 or a matching catalog entry for the selected manufacturer. A conflicting exact manufacturer entry takes precedence over the ISO value and is flagged in the workbook. An undocumented suffix blocks automatic use of a base designation. Enable **Allow catalog estimates** to use a listed base-designation reference for rough estimates. The lookup currently covers a limited set of entries in `rules/bore_diameters.json`. The results show the diameter and source, and Excel also records the source URL.
 
 The calculator applies the catalog dimensions in `rules/catalog_dimension_overrides.json` to matching normalized ISO base designations. The results workbook identifies the dimension basis and catalog URL. Suffix variants use these base dimensions for estimates. Catalog values for another manufacturer's part do not establish the dimensions of a particular suffix variant.
