@@ -16,6 +16,12 @@ Open **Tolerance reference** for limits by class, including the shape and size l
 
 ## Geometry assumptions
 
+When the app has no measured bore, applicable ISO lookup, or selected catalog value, it estimates the cylindrical bore as **44% of the nominal inscribed-circle diameter** for an insert with a known fixing-hole configuration. This heuristic applies to metric and inch designations and is labeled **IC-based bore estimate**. The app leaves the estimate blank if the required geometry is unavailable, the hole style is special or unknown, or the estimated bore would not fit the modeled blank. It deducts a cylinder and uses the selected density to estimate weight.
+
+With no measured bore or verified lookup, a compatible ISO 6987 family and mounting code T or W can use the Table 1 nominal bore for a rough net-weight estimate. The lookup uses the main designation, skips the tolerance-class and extra-suffix checks for this estimate only, and retains the round M0 size convention. A bore is estimated only for a matching Table 1 size group. The result is labeled **ISO 6987-based bore estimate** in the app and Excel. This assumption does not establish ISO compliance or change the displayed tolerances or gross geometry.
+
+Select **Palbit** when the batch is confirmed to use the cataloged Palbit parts. The lookup includes verified bores for selected exact Z1 designations. If the manufacturer is unknown, **Allow catalog estimates** can use those exact designation matches as reference values. **Bore deductions** counts only rows where a bore was actually subtracted.
+
 The expanded ISO 6987 lookup uses the Table 1 cylindrical diameter `d1` for verified metric TC, TP, SC, SP, and CP size entries (Tables 3–6 and 8), where the decoded inscribed circle agrees with the documented size. Existing CC and ISO 3364 lookups still apply. The expanded lookup requires tolerance class M, mounting code T or W, and no unverified suffix. It does not extrapolate to nearby sizes, round inserts, or other families.
 
 With only a bore diameter, net volume deducts a full-thickness cylinder. This is a bore-only weight estimate. The app can still deduct countersinks when the user supplies all applicable measurements.

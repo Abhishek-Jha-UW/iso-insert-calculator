@@ -1,7 +1,7 @@
-"""Resolve documented cylindrical bore diameters for weight estimates."""
+"""Resolve documented or estimated cylindrical bores for weight calculations."""
 
 import json
-from math import isclose
+from math import isclose, radians, tan
 from pathlib import Path
 
 from mounting import NO_HOLE
@@ -16,6 +16,7 @@ MANUFACTURERS = sorted({entry["manufacturer"] for entry in DATA["catalog"]})
 ISO6987_ESTIMATE_FAMILIES = frozenset(ISO6987["estimate_families"])
 ISO6987_IC_BORES = {float(ic): bore for ic, bore in ISO6987["bore_by_ic_mm"].items()}
 ISO6987_ROUND_BORES = {float(diameter): bore for diameter, bore in ISO6987["round_bore_by_diameter_mm"].items()}
+IC_BORE_RATIO = 0.44
 
 
 def iso6987_bore(decoded):
@@ -39,8 +40,10 @@ def iso6987_bore(decoded):
 def resolve_bore(decoded, measured, manufacturer=None, allow_catalog=False):
     if measured is not None:
         return measured, "User-entered", None, None
-    if decoded["standard_mode"] != "ISO metric" or decoded["configuration_code"] in NO_HOLE | {"X"}:
+    if decoded["configuration_code"] in NO_HOLE | {"X"}:
         return None, None, None, None
+    if decoded["standard_mode"] != "ISO metric":
+        return estimate_bore_from_ic(decoded)
 
     base = decoded["normalized_designation"]
     suffix = decoded["suffixes"]
@@ -72,7 +75,27 @@ def resolve_bore(decoded, measured, manufacturer=None, allow_catalog=False):
         if len({entry["diameter"] for entry in references}) == 1:
             entry = references[0]
             return entry["diameter"], f'Estimate · {entry["source"]}', entry["url"], None
-    return None, None, None, None
+    return estimate_bore_from_ic(decoded)
+
+
+def estimate_bore_from_ic(decoded):
+    """Use a fixed IC ratio when the modeled blank can contain the bore."""
+    ic = decoded["ic_mm"]
+    thickness = decoded["thickness_mm"]
+    clearance = decoded["clearance_deg"]
+    if ic is None or thickness is None or clearance is None:
+        return None, None, None, None
+    bore = IC_BORE_RATIO * ic
+    bottom_ic = ic - 2 * thickness * tan(radians(clearance))
+    if not 0 < bore < bottom_ic:
+        return (
+            None, None, None,
+            "The IC-based bore would not fit the modeled blank. Enter a measured bore.",
+        )
+    return (
+        bore, "IC-based bore estimate", None,
+        "Bore assumed to be 44% of the nominal inscribed-circle diameter for rough weight.",
+    )
 
 
 def estimate_iso6987_bore(decoded):

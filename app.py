@@ -245,7 +245,7 @@ def render_results(frame, results):
             "bore_used_mm": st.column_config.NumberColumn("Bore used (mm)", format="%.2f"),
             "bore_source": st.column_config.TextColumn(
                 "Bore source",
-                help="ISO 6987-based bore estimate uses the nominal size and mounting style for rough weight. The source link is in Excel.",
+                help="IC-based bore estimate assumes a bore of 44% of the nominal inscribed circle. Documented sources are linked in Excel.",
             ),
         },
     )
