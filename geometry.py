@@ -88,18 +88,20 @@ def estimate(decoded, density, hole_diameter=None, top_sink=(None, None), bottom
 def mounting_deduction(code, bore_diameter, top_sink, bottom_sink, top, bottom, height):
     faces, _ = COUNTERSINKS.get(code, (0, ""))
     supplied = (top_sink, bottom_sink)
-    if code in NO_HOLE or code == "X":
+    if code in NO_HOLE:
         if bore_diameter is not None or any(value is not None for pair in supplied for value in pair):
             raise ValueError("Mounting dimensions require a standard fixing-hole configuration.")
-        return (0.0, None, "No fixing hole") if code in NO_HOLE else (None, None, "Special configuration")
+        return 0.0, None, "No fixing hole"
     if any(value is not None for pair in supplied[faces:] for value in pair):
         raise ValueError("Countersink measurements do not match the coded number of faces.")
     if bore_diameter is None:
-        return None, None, "Missing bore diameter"
+        return None, None, "Special configuration" if code == "X" else "Missing bore diameter"
     if bore_diameter >= 2 * bottom:
         raise ValueError("Hole diameter must be smaller than the modeled bottom inscribed circle.")
     bore_radius = bore_diameter / 2
     bore = pi * bore_radius**2 * height
+    if code == "X":
+        return bore, bore, "Bore only · special configuration"
     if not faces:
         return bore, bore, "Bore deducted"
     extra = 0.0

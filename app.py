@@ -11,7 +11,7 @@ import streamlit as st
 from openai import OpenAIError
 
 from branding import render_header
-from bore_lookup import MANUFACTURERS, resolve_bore
+from bore_lookup import MANUFACTURERS, bore_basis, resolve_bore
 from decoder import MODES, RULES, decode
 from excel_output import MIME_XLSX, results_workbook, upload_template
 from geometry import estimate
@@ -25,6 +25,12 @@ TOLERANCE_COLUMNS = {
     "tol_d_mm": "Inscribed circle d (mm)",
     "tol_m_mm": "Cutting-edge position m (mm)",
     "tol_s_mm": "Thickness s (mm)",
+}
+BORE_BASIS_STYLES = {
+    "Verified ISO 6987 match": "background-color: #d9f2e4; color: #174d34; font-weight: bold",
+    "Table size estimate": "background-color: #deedff; color: #163c69; font-weight: bold",
+    "Interpolated estimate": "background-color: #fff0c9; color: #624400; font-weight: bold",
+    "44% fallback estimate": "background-color: #fbe2d5; color: #682d17; font-weight: bold",
 }
 
 
@@ -154,6 +160,10 @@ def calculate(source, mode, density, grade=None, first_row=2, manufacturer=None,
                 tuple(inputs[field] for field in HOLE_COLUMNS[3:5]),
             )
             result.update(calculation)
+            result["bore_basis"] = (
+                bore_basis(bore_source, calculation["net_status"])
+                if calculation["net_volume_mm3"] is not None else "Unavailable"
+            )
             result["status"] = (
                 "Estimated" if calculation["gross_volume_mm3"] is not None else "Dimensions only"
             )
@@ -167,7 +177,7 @@ def render_results(frame, results):
     columns = [
         "part_number", "normalized_designation", "status", "shape", "clearance_deg",
         "tolerance_class", "ic_mm", "thickness_mm", "radius_mm", "mounting_icon",
-        "gross_volume_mm3", "net_volume_mm3", "gross_weight_g", "net_weight_g", "net_status",
+        "gross_volume_mm3", "net_volume_mm3", "gross_weight_g", "net_weight_g", "bore_basis", "net_status",
         "bore_used_mm", "bore_source",
     ]
     st.subheader("Results")
@@ -212,6 +222,7 @@ def render_results(frame, results):
             lambda value: "color: #708094" if value in ("Bore needed", "Bore only") else "",
             subset=["net_status"],
         )
+        display = display.map(lambda value: BORE_BASIS_STYLES.get(value, ""), subset=["bore_basis"])
     st.dataframe(
         display, hide_index=True,
         column_config={
@@ -239,13 +250,18 @@ def render_results(frame, results):
             "net_volume_mm3": st.column_config.NumberColumn("Net volume (mm³)", format="%.2f"),
             "gross_weight_g": st.column_config.NumberColumn("Gross weight (g)", format="%.3f"),
             "net_weight_g": st.column_config.NumberColumn("Net weight (g)", format="%.3f"),
+            "bore_basis": st.column_config.TextColumn(
+                "Bore basis",
+                help="Verified: documented ISO designation match. Table size: nominal size match only. "
+                     "Interpolated: between listed sizes. Fallback: 44% of nominal size.",
+            ),
             "net_status": st.column_config.TextColumn(
                 "Net basis", help="Bore only means the cylinder was deducted and countersinks were omitted."
             ),
             "bore_used_mm": st.column_config.NumberColumn("Bore used (mm)", format="%.2f"),
             "bore_source": st.column_config.TextColumn(
                 "Bore source",
-                help="IC-based bore estimate assumes a bore of 44% of the nominal inscribed circle. Documented sources are linked in Excel.",
+                help="Uses the matching ISO 6987 table size or interpolates between listed sizes. Outside the table, the fallback is 44% of nominal size. For X, a hole is assumed.",
             ),
         },
     )

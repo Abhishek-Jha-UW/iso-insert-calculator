@@ -13,10 +13,25 @@ ISO_BORES = {
     designation: entry for entry in DATA["standards"] for designation in entry["designations"]
 }
 MANUFACTURERS = sorted({entry["manufacturer"] for entry in DATA["catalog"]})
-ISO6987_ESTIMATE_FAMILIES = frozenset(ISO6987["estimate_families"])
 ISO6987_IC_BORES = {float(ic): bore for ic, bore in ISO6987["bore_by_ic_mm"].items()}
 ISO6987_ROUND_BORES = {float(diameter): bore for diameter, bore in ISO6987["round_bore_by_diameter_mm"].items()}
 IC_BORE_RATIO = 0.44
+
+
+def bore_basis(source, net_status):
+    if not source:
+        return "No fixing hole" if net_status == "No fixing hole" else "Unavailable"
+    if source.startswith("ISO 6987:"):
+        return "Verified ISO 6987 match"
+    if source.startswith("ISO 6987-based"):
+        return "Table size estimate"
+    if source.startswith("Interpolated"):
+        return "Interpolated estimate"
+    if source.startswith("IC-based"):
+        return "44% fallback estimate"
+    if source == "User-entered":
+        return "User-entered bore"
+    return "Catalog estimate" if source.startswith("Estimate") else "Other documented bore"
 
 
 def iso6987_bore(decoded):
@@ -40,10 +55,10 @@ def iso6987_bore(decoded):
 def resolve_bore(decoded, measured, manufacturer=None, allow_catalog=False):
     if measured is not None:
         return measured, "User-entered", None, None
-    if decoded["configuration_code"] in NO_HOLE | {"X"}:
+    if decoded["configuration_code"] in NO_HOLE:
         return None, None, None, None
-    if decoded["standard_mode"] != "ISO metric":
-        return estimate_bore_from_ic(decoded)
+    if decoded["configuration_code"] == "X" or decoded["standard_mode"] != "ISO metric":
+        return estimate_bore_from_table(decoded) or estimate_bore_from_ic(decoded)
 
     base = decoded["normalized_designation"]
     suffix = decoded["suffixes"]
@@ -61,13 +76,9 @@ def resolve_bore(decoded, measured, manufacturer=None, allow_catalog=False):
     if standard or exact:
         entry = standard or exact
         return entry["diameter"], entry["source"], entry["url"], None
-    rough_bore = estimate_iso6987_bore(decoded)
-    if rough_bore is not None:
-        return (
-            rough_bore, "ISO 6987-based bore estimate", ISO6987["url"],
-            "Table 1 bore estimated from nominal size and mounting style. "
-            "Tolerance class and extra suffixes are ignored for this deduction.",
-        )
+    table_estimate = estimate_bore_from_table(decoded)
+    if table_estimate is not None:
+        return table_estimate
     if allow_catalog:
         references = [entry for entry in DATA["catalog"] if exact_designation in entry["designations"]]
         if not references:
@@ -78,40 +89,75 @@ def resolve_bore(decoded, measured, manufacturer=None, allow_catalog=False):
     return estimate_bore_from_ic(decoded)
 
 
+def estimate_bore_from_table(decoded):
+    bore = nominal_table_bore(decoded)
+    if bore is None:
+        return None
+    if not bore_fits_blank(decoded, bore):
+        return None, None, None, "The Table 1 bore would not fit the modeled blank. Enter a measured bore."
+    special = decoded["configuration_code"] == "X"
+    assumption = "Special configuration X: a cylindrical hole is assumed. " if special else ""
+    return (
+        bore, "ISO 6987-based bore estimate (X)" if special else "ISO 6987-based bore estimate",
+        ISO6987["url"],
+        assumption + "Table 1 diameter used as a nominal size reference for rough weight. Insert conformity is unverified.",
+    )
+
+
 def estimate_bore_from_ic(decoded):
-    """Use a fixed IC ratio when the modeled blank can contain the bore."""
+    """Interpolate between nominal sizes, with a ratio outside the table."""
     ic = decoded["ic_mm"]
     thickness = decoded["thickness_mm"]
     clearance = decoded["clearance_deg"]
     if ic is None or thickness is None or clearance is None:
         return None, None, None, None
-    bore = IC_BORE_RATIO * ic
-    bottom_ic = ic - 2 * thickness * tan(radians(clearance))
-    if not 0 < bore < bottom_ic:
+    bore = interpolate_bore(ic, bore_table(decoded))
+    if bore is None:
+        bore = IC_BORE_RATIO * ic
+        source, url = "IC-based bore estimate", None
+        detail = "Size outside the table; bore assumed to be 44% of nominal size."
+    else:
+        source, url = "Interpolated bore estimate", ISO6987["url"]
+        detail = "Bore interpolated between adjacent ISO 6987 Table 1 sizes for rough weight."
+    if not bore_fits_blank(decoded, bore):
         return (
             None, None, None,
-            "The IC-based bore would not fit the modeled blank. Enter a measured bore.",
+            "The estimated bore would not fit the modeled blank. Enter a measured bore.",
         )
+    special = decoded["configuration_code"] == "X"
+    assumption = "Special configuration X: a cylindrical hole is assumed for rough weight. " if special else ""
     return (
-        bore, "IC-based bore estimate", None,
-        "Bore assumed to be 44% of the nominal inscribed-circle diameter for rough weight.",
+        bore, f"{source} (X)" if special else source, url, assumption + detail,
     )
 
 
-def estimate_iso6987_bore(decoded):
-    """Use a discrete Table 1 size for compatible rough estimates."""
-    family = decoded["shape_code"] + decoded["clearance_code"]
+def interpolate_bore(ic, table):
+    points = sorted(table.items())
+    for (low_ic, low_bore), (high_ic, high_bore) in zip(points, points[1:]):
+        if low_ic < ic < high_ic:
+            fraction = (ic - low_ic) / (high_ic - low_ic)
+            return low_bore + fraction * (high_bore - low_bore)
+    return None
+
+
+def bore_fits_blank(decoded, bore):
+    ic, thickness, clearance = decoded["ic_mm"], decoded["thickness_mm"], decoded["clearance_deg"]
+    if ic is None or thickness is None or clearance is None:
+        return False
+    return 0 < bore < ic - 2 * thickness * tan(radians(clearance))
+
+
+def nominal_table_bore(decoded):
     ic = decoded["ic_mm"]
-    if (
-        family not in ISO6987_ESTIMATE_FAMILIES or decoded["configuration_code"] not in {"T", "W"}
-        or ic is None or decoded["thickness_mm"] is None
-    ):
+    if ic is None:
         return None
-    if decoded["shape_code"] == "R":
-        # Round Table 1 uses nominal metric diameters, distinct from non-round IC groups.
-        return ISO6987_ROUND_BORES.get(ic)
     return next(
-        (bore for nominal, bore in ISO6987_IC_BORES.items()
+        (bore for nominal, bore in bore_table(decoded).items()
          if isclose(nominal, ic, rel_tol=0, abs_tol=0.01)),
         None,
     )
+
+
+def bore_table(decoded):
+    # Round Table 1 uses nominal metric diameters, distinct from non-round IC groups.
+    return ISO6987_ROUND_BORES if decoded["shape_code"] == "R" else ISO6987_IC_BORES

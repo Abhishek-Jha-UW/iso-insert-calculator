@@ -16,11 +16,11 @@ Open **Tolerance reference** for limits by class, including the shape and size l
 
 ## Geometry assumptions
 
-When the app has no measured bore, applicable ISO lookup, or selected catalog value, it estimates the cylindrical bore as **44% of the nominal inscribed-circle diameter** for an insert with a known fixing-hole configuration. This heuristic applies to metric and inch designations and is labeled **IC-based bore estimate**. The app leaves the estimate blank if the required geometry is unavailable, the hole style is special or unknown, or the estimated bore would not fit the modeled blank. It deducts a cylinder and uses the selected density to estimate weight.
+The results and Excel report show the **Bore basis** beside net weight. **Verified ISO 6987 match** indicates a documented designation lookup. **Table size estimate** uses the nominal bore for a matching size without verifying that the part conforms. **Interpolated estimate** uses adjacent table entries. **44% fallback estimate** uses the size ratio outside the table. User-entered bores and inserts without a fixing hole are identified separately.
 
-With no measured bore or verified lookup, a compatible ISO 6987 family and mounting code T or W can use the Table 1 nominal bore for a rough net-weight estimate. The lookup uses the main designation, skips the tolerance-class and extra-suffix checks for this estimate only, and retains the round M0 size convention. A bore is estimated only for a matching Table 1 size group. The result is labeled **ISO 6987-based bore estimate** in the app and Excel. This assumption does not establish ISO compliance or change the displayed tolerances or gross geometry.
+When there is no measured or verified bore, a matching ISO 6987 Table 1 size supplies the nominal bore for rough weight. If an unlisted size sits between two table entries and no opted-in catalog value is available, the app linearly interpolates between their bore diameters. Sizes outside the table retain the **44%-of-size** fallback. Round inserts use the separate round diameter groups. For **X**, the calculator assumes a cylindrical hole for rough weight and labels the estimate explicitly. The app leaves the estimate blank if the required geometry is unavailable or the bore would not fit the modeled blank. A size-based estimate does not establish ISO compliance or change the displayed tolerances or gross geometry.
 
-Select **Palbit** when the batch is confirmed to use the cataloged Palbit parts. The lookup includes verified bores for selected exact Z1 designations. If the manufacturer is unknown, **Allow catalog estimates** can use those exact designation matches as reference values. **Bore deductions** counts only rows where a bore was actually subtracted.
+Select **Palbit** when the batch is confirmed to use the cataloged Palbit parts. The lookup includes verified bores for selected exact Z1 designations. For an unlisted Table 1 size, **Allow catalog estimates** can use catalog matches as references. **Bore deductions** counts only rows where a bore was actually subtracted.
 
 The expanded ISO 6987 lookup uses the Table 1 cylindrical diameter `d1` for verified metric TC, TP, SC, SP, and CP size entries (Tables 3–6 and 8), where the decoded inscribed circle agrees with the documented size. Existing CC and ISO 3364 lookups still apply. The expanded lookup requires tolerance class M, mounting code T or W, and no unverified suffix. It does not extrapolate to nearby sizes, round inserts, or other families.
 
@@ -32,9 +32,11 @@ The calculator applies the catalog dimensions in `rules/catalog_dimension_overri
 
 Gross volume uses an ideal circular or polygonal body, including a six-sided tangential outline with alternating 80° and 160° corners for trigons. It uses the nominal inscribed circle at the cutting face and tapers the profile by the coded clearance angle over the nominal thickness. Mounting-hole thumbnails pair the insert outline viewed from above with a cross-section of its coded mounting style. Both views are schematic.
 
-Net volume subtracts a centered cylindrical bore when its diameter is supplied. If all coded countersink dimensions are supplied, it also deducts the countersinks. Otherwise the result is labeled **Bore only** and all countersinks are omitted. A configuration without a fixing hole uses the gross estimate as its modeled net. Net stays blank for special configurations or when a coded bore diameter is missing. Both gross and net estimates exclude corner rounding, chipbreakers, coatings, and other manufacturer-specific detail. Keep the JSON tables synchronized with the Markdown when revising the rules.
+Net volume subtracts a centered cylindrical bore when its diameter is known or estimated. If all coded countersink dimensions are supplied, it also deducts the countersinks. For configuration X, the calculation deducts only the cylindrical bore. A configuration without a fixing hole uses the gross estimate as its modeled net. Both gross and net estimates exclude corner rounding, chipbreakers, coatings, and other manufacturer-specific detail. Keep the JSON tables synchronized with the Markdown when revising the rules.
 
 ## Run locally
+
+On Windows, double-click **Launch Calculator.cmd**. The first run creates a Python environment under your local application data folder and downloads the dependencies. Keep the command window open while using the calculator. The browser opens the local app, and closing the command window stops it.
 
 Use Python 3.12.
 

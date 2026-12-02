@@ -28,6 +28,7 @@ RESULT_HEADERS = {
     "net_weight_g": "Net weight (g)",
     "net_status": "Net basis",
     "bore_used_mm": "Bore used (mm)",
+    "bore_basis": "Bore basis",
     "bore_source": "Bore source",
     "bore_source_url": "Bore source URL",
     "fixing_hole": "Mounting-hole style",
@@ -87,7 +88,7 @@ def results_workbook(frame):
     priority = [
         "part_number", "normalized_designation", "status", "material_grade", "density_g_cm3",
         "ic_mm", "thickness_mm", "radius_mm", "gross_volume_mm3", "net_volume_mm3",
-        "gross_weight_g", "net_weight_g", "net_status", "fixing_hole",
+        "gross_weight_g", "net_weight_g", "bore_basis", "bore_used_mm", "bore_source", "net_status", "fixing_hole",
     ]
     columns = [key for key in priority if key in frame] + [key for key in frame if key not in priority]
     headers = [RESULT_HEADERS.get(key, key.replace("_", " ").capitalize()) for key in columns]
